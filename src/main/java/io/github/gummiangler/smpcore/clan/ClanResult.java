@@ -1,0 +1,17 @@
+package io.github.gummiangler.smpcore.clan;
+
+public enum ClanResult {
+    SUCCESS,
+    PLAYER_ALREADY_IN_CLAN,
+    PLAYER_NOT_IN_CLAN,
+    CLAN_NAME_TAKEN,
+    CLAN_NOT_FOUND,
+    PLAYER_NOT_LEADER,
+    PLAYER_NOT_INVITED,
+    PLAYER_ALREADY_MEMBER,
+    PLAYER_ALREADY_INVITED,
+    CLAN_DISBANDED,
+    TARGET_NOT_IN_CLAN,
+    NAME_LENGTH,
+    ERROR
+}

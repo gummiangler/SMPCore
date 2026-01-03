@@ -1,0 +1,10 @@
+.gradle/
+build/
+old/
+
+.idea/
+*.iml
+*.iws
+.project
+.classpath
+.settings/
