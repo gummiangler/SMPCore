@@ -4,6 +4,7 @@ import com.mojang.brigadier.Command;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.tree.LiteralCommandNode;
 import io.github.gummiangler.smpcore.SMPCore;
+import io.github.gummiangler.smpcore.database.ClanDatabaseManager;
 import io.github.gummiangler.smpcore.utils.WorldUtils;
 import io.papermc.paper.command.brigadier.CommandSourceStack;
 import io.papermc.paper.command.brigadier.Commands;
@@ -18,10 +19,10 @@ import java.util.UUID;
 
 public class ClanCommand {
 
-    private final ClanManager clanManager;
+    private final ClanDatabaseManager clanManager;
     private final SMPCore plugin;
 
-    public ClanCommand(ClanManager clanManager, SMPCore plugin) {
+    public ClanCommand(ClanDatabaseManager clanManager, SMPCore plugin) {
         this.clanManager = clanManager;
         this.plugin = plugin;
     }
@@ -263,7 +264,7 @@ public class ClanCommand {
                                             otherMembers.remove(target);
                                             otherMembers.remove(player);
                                             for (Player member : otherMembers) {
-                                                member.sendMessage("§e" + player.getName() + " §aist nun der neue Leader des Clans.");
+                                                member.sendMessage("§e" + target.getName() + " §aist nun der neue Leader des Clans.");
                                             }
                                         }
                                         case PLAYER_NOT_IN_CLAN -> player.sendMessage("§cDu bist in keinem Clan");

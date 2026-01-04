@@ -1,16 +1,16 @@
 package io.github.gummiangler.smpcore.placeholder;
 
 import io.github.gummiangler.smpcore.clan.Clan;
-import io.github.gummiangler.smpcore.clan.ClanManager;
+import io.github.gummiangler.smpcore.database.ClanDatabaseManager;
 import io.github.gummiangler.smpcore.utils.WorldUtils;
 import me.clip.placeholderapi.expansion.PlaceholderExpansion;
 import org.bukkit.entity.Player;
 import org.jetbrains.annotations.NotNull;
 
 public class ClanExpansion extends PlaceholderExpansion {
-    private final ClanManager clanManager;
+    private final ClanDatabaseManager clanManager;
 
-    public ClanExpansion(ClanManager clanManager) {
+    public ClanExpansion(ClanDatabaseManager clanManager) {
         this.clanManager = clanManager;
     }
 
@@ -43,5 +43,4 @@ public class ClanExpansion extends PlaceholderExpansion {
         }
         return "";
     }
-
 }

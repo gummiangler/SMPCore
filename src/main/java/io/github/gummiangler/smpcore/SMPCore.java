@@ -16,7 +16,6 @@ import io.github.gummiangler.smpcore.mobevents.MobSpawner;
 import io.github.gummiangler.smpcore.mobevents.SpawnLocationFinder;
 import io.github.gummiangler.smpcore.placeholder.BountyExpansion;
 import io.github.gummiangler.smpcore.placeholder.ClanExpansion;
-import io.github.gummiangler.smpcore.clan.ClanManager;
 import io.github.gummiangler.smpcore.command.BountyCommand;
 import io.github.gummiangler.smpcore.command.PayCommand;
 import io.github.gummiangler.smpcore.economy.VaultManager;
@@ -41,7 +40,7 @@ import static org.bukkit.Bukkit.getPluginManager;
 
 public final class SMPCore extends JavaPlugin implements Listener {
     private static SMPCore instance;
-    private ClanManager clanManager;
+    private ClanDatabaseManager clanDatabaseManager;
     private VaultManager vaultManager;
     private BountyManager bountyManager;
     private BountyService bountyService;
@@ -77,8 +76,8 @@ public final class SMPCore extends JavaPlugin implements Listener {
         //VaultManager laden
         vaultManager = new VaultManager(econ);
 
-        //Work in Progress: Clans
-        clanManager = new ClanManager(instance);
+        //ClanManager laden
+        clanDatabaseManager = new ClanDatabaseManager(instance, dataSource);
 
         //BountyManager laden
         bountyDatabaseManager = new BountyDatabaseManager(instance, dataSource);
@@ -95,7 +94,7 @@ public final class SMPCore extends JavaPlugin implements Listener {
         this.getLifecycleManager().registerEventHandler(LifecycleEvents.COMMANDS, commands -> {
             commands.registrar().register(new HomeCommand(homeDatabaseManager).teleportHomeCommand(), "Command to teleport home");
             commands.registrar().register(new HomeCommand(homeDatabaseManager).setHomeCommand(), "Command to set your home");
-            commands.registrar().register(new ClanCommand(clanManager, instance).clanCommand(), "Clan Commands");
+            commands.registrar().register(new ClanCommand(clanDatabaseManager, instance).clanCommand(), "Clan Commands");
             commands.registrar().register(new PayCommand(vaultManager).payCommand(), "Command to pay money to other players");
             commands.registrar().register(new BountyCommand(bountyService, pdb).bountyCommand(), "Bounty Commands");
             commands.registrar().register(new MobEventDebugCommand(instance).debugMobSpawnCommand(), "Debug Mob Spawn Commands");
@@ -103,7 +102,7 @@ public final class SMPCore extends JavaPlugin implements Listener {
 
         //Placeholder API
         if (getPluginManager().isPluginEnabled("PlaceholderAPI")) {
-            new ClanExpansion(clanManager).register();
+            new ClanExpansion(clanDatabaseManager).register();
             new BountyExpansion(bountyManager).register();
             new CombatStatsExpansion().register();
         }
