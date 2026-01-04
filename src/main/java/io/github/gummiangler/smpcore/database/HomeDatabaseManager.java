@@ -15,7 +15,6 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.Map;
-import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.logging.Level;
@@ -111,10 +110,9 @@ public class HomeDatabaseManager {
         homeCache.computeIfAbsent(uuid, k -> new ConcurrentHashMap<>()).put(worldKey, data);
     }
 
-    public void deletePlayerHomeCache(UUID uuid, String worldKey) {
-        Optional.ofNullable(homeCache.get(uuid)).ifPresent(map -> map.remove(worldKey));
+    public void uncachePlayerHome(UUID target) {
+        homeCache.remove(target);
     }
-
 
     /**
      * Speichert ein Home asynchron und aktualisiert den Cache.

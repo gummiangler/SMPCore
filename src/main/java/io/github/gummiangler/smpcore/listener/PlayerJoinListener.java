@@ -10,9 +10,7 @@ import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.event.player.PlayerJoinEvent;
 
-import java.sql.SQLException;
 import java.util.UUID;
-import java.util.logging.Level;
 
 public class PlayerJoinListener implements Listener {
     SMPCore plugin;
@@ -33,8 +31,6 @@ public class PlayerJoinListener implements Listener {
         UUID uuid = player.getUniqueId();
         String name = player.getName();
         String worldName =  player.getWorld().getName();
-
-        hdb.loadAndCachePlayerHomeAsync(uuid, WorldUtils.getBaseWorldName(worldName));
 
         pdb.setPlayerAsync(uuid, name);
 

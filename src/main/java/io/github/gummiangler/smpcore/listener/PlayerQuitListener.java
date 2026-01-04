@@ -20,12 +20,7 @@ public class PlayerQuitListener implements Listener {
     @EventHandler
     public void onPlayerQuit(PlayerQuitEvent event) {
         Player player = event.getPlayer();
-        UUID uuid = player.getUniqueId();
-        String name = player.getName();
-        String worldName =  player.getWorld().getName();
         TimerManager.stopTimer(event.getPlayer());
-
-        hdb.deletePlayerHomeCache(uuid, WorldUtils.getBaseWorldName(worldName));
     }
 
 }
