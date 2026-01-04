@@ -37,11 +37,5 @@ public class Bounty {
         return Collections.unmodifiableMap(contributors);
     }
 
-    public Bounty deepCopy() {
-        Bounty copy = new Bounty();
-        copy.contributors.putAll(this.contributors);
-        return copy;
-    }
-
 }
 

@@ -4,12 +4,10 @@ import com.zaxxer.hikari.HikariDataSource;
 import io.github.gummiangler.smpcore.bounty.BountyManager;
 import io.github.gummiangler.smpcore.bounty.BountyService;
 import io.github.gummiangler.smpcore.clan.ClanCommand;
-import io.github.gummiangler.smpcore.database.BountyDatabaseManager;
-import io.github.gummiangler.smpcore.database.DatabaseManager;
-import io.github.gummiangler.smpcore.database.HomeDatabaseManager;
-import io.github.gummiangler.smpcore.database.StatsDatabaseManager;
+import io.github.gummiangler.smpcore.database.*;
 import io.github.gummiangler.smpcore.essentials.EssentialsAfkHandler;
 import io.github.gummiangler.smpcore.essentials.EssentialsTpaHandler;
+import io.github.gummiangler.smpcore.listener.BountyListener;
 import io.github.gummiangler.smpcore.listener.TeleportPluginMessageListener;
 import io.github.gummiangler.smpcore.mobevents.MobEventDebugCommand;
 import io.github.gummiangler.smpcore.mobevents.MobEventManager;
@@ -33,10 +31,8 @@ import org.bukkit.event.Listener;
 import org.bukkit.plugin.PluginManager;
 import org.bukkit.plugin.RegisteredServiceProvider;
 import org.bukkit.plugin.java.JavaPlugin;
-import org.bukkit.scheduler.BukkitScheduler;
 
 import java.util.Map;
-import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -52,6 +48,7 @@ public final class SMPCore extends JavaPlugin implements Listener {
     private HomeDatabaseManager homeDatabaseManager;
     private StatsDatabaseManager statsDatabaseManager;
     private BountyDatabaseManager bountyDatabaseManager;
+    private PlayerNameDatabaseManager pdb;
     private static Economy econ = null;
     private DatabaseManager databaseManager;
     private final Map<UUID, String> playerNames = new ConcurrentHashMap<>();
@@ -69,57 +66,61 @@ public final class SMPCore extends JavaPlugin implements Listener {
         }
 
         //Database einrichten
-        DatabaseManager dbManager = new DatabaseManager();
-        dbManager.setupDatabase();
-        HikariDataSource dataSource = dbManager.getDataSource();
-
-        vaultManager = new VaultManager(econ);
-        clanManager = new ClanManager(instance);
-        bountyManager = new BountyManager();
-        bountyService = new BountyService(bountyManager, vaultManager);
-        combatStatsManager = new CombatStatsManager();
-        homeDatabaseManager = new HomeDatabaseManager(instance, dataSource);
-        statsDatabaseManager = new StatsDatabaseManager();
-        bountyDatabaseManager = new BountyDatabaseManager(bountyManager);
-
+        databaseManager = new DatabaseManager();
         databaseManager.setupDatabase();
+        HikariDataSource dataSource = databaseManager.getDataSource();
 
-        clanManager.loadAll();
-        databaseManager.loadAll();
+        //Spielerdatenbank initialisieren
+        pdb = new PlayerNameDatabaseManager(dataSource, instance);
+
+        //VaultManager laden
+        vaultManager = new VaultManager(econ);
+
+        //Work in Progress: Clans
+        clanManager = new ClanManager(instance);
+
+        //BountyManager laden
+        bountyDatabaseManager = new BountyDatabaseManager(instance, dataSource);
+        bountyManager = new BountyManager();
+        bountyService = new BountyService(bountyManager, bountyDatabaseManager, vaultManager);
+
+        //HomeManager laden
+        homeDatabaseManager = new HomeDatabaseManager(instance, dataSource);
+
+        //Work in Progress: StatsManager
+        combatStatsManager = new CombatStatsManager();
+        statsDatabaseManager = new StatsDatabaseManager();
 
         this.getLifecycleManager().registerEventHandler(LifecycleEvents.COMMANDS, commands -> {
             commands.registrar().register(new HomeCommand(homeDatabaseManager).teleportHomeCommand(), "Command to teleport home");
             commands.registrar().register(new HomeCommand(homeDatabaseManager).setHomeCommand(), "Command to set your home");
             commands.registrar().register(new ClanCommand(clanManager, instance).clanCommand(), "Clan Commands");
             commands.registrar().register(new PayCommand(vaultManager).payCommand(), "Command to pay money to other players");
-            commands.registrar().register(new BountyCommand(bountyService, instance).bountyCommand(), "Bounty Commands");
+            commands.registrar().register(new BountyCommand(bountyService, pdb).bountyCommand(), "Bounty Commands");
             commands.registrar().register(new MobEventDebugCommand(instance).debugMobSpawnCommand(), "Debug Mob Spawn Commands");
         });
 
+        //Placeholder API
         if (getPluginManager().isPluginEnabled("PlaceholderAPI")) {
             new ClanExpansion(clanManager).register();
-            new BountyExpansion(bountyService).register();
+            new BountyExpansion(bountyManager).register();
             new CombatStatsExpansion().register();
         }
 
+        //Event-Listener
         PluginManager pluginManager = getServer().getPluginManager();
+        pluginManager.registerEvents(new BountyListener(bountyManager, bountyDatabaseManager), instance);
         pluginManager.registerEvents(new EssentialsTpaHandler(instance), instance);
         pluginManager.registerEvents(new MobEventManager(instance), instance);
         pluginManager.registerEvents(new EssentialsAfkHandler(), instance);
         pluginManager.registerEvents(combatStatsManager, instance);
         pluginManager.registerEvents(instance, instance);
 
-        getServer().getMessenger().registerIncomingPluginChannel(this, "proxycommandmanager:teleport", new TeleportPluginMessageListener(instance));
-
-
-        BukkitScheduler scheduler = Bukkit.getScheduler();
-        scheduler.runTaskTimer(instance, () -> {
-            clanManager.saveAllAsync();
-            databaseManager.executeDatabaseSave();
-        }, 6000L, 6000L);
+        //Plugin-Messaging
+        getServer().getMessenger().registerIncomingPluginChannel(instance, "proxycommandmanager:teleport", new TeleportPluginMessageListener(instance));
 
         //Mob Events-Spawning
-        scheduler.runTaskTimer(instance, () -> Bukkit.getOnlinePlayers().forEach(player -> {
+        Bukkit.getScheduler().runTaskTimer(instance, () -> Bukkit.getOnlinePlayers().forEach(player -> {
                     String worldName = player.getWorld().getName();
                     if (!worldName.contains("nether") && !worldName.contains("end")) {
                         Location location = new SpawnLocationFinder().getSpawnLocation(player.getLocation());
@@ -134,19 +135,10 @@ public final class SMPCore extends JavaPlugin implements Listener {
 
     @Override
     public void onDisable() {
-        clanManager.saveAllSync();
-        databaseManager.executeDatabaseSave();
         databaseManager.closeConnection();
     }
 
     public static SMPCore getInstance() {return instance;}
-
-    public ClanManager getClanManager() {return clanManager;}
-
-    public VaultManager getVaultManager() {return vaultManager;}
-
-    public CombatStatsManager getCombatStatsManager() {return combatStatsManager;}
-
 
     private boolean setupEconomy() {
         if (getServer().getPluginManager().getPlugin("Vault") == null) {
@@ -158,25 +150,6 @@ public final class SMPCore extends JavaPlugin implements Listener {
         }
         econ = rsp.getProvider();
         return true;
-    }
-
-    public static Economy getEconomy() {
-        return econ;
-    }
-
-    public Map<UUID, String> getPlayerNames() {
-        return playerNames;
-    }
-
-    public Optional<UUID> getUUID(String playerName) {
-        return playerNames.entrySet().stream()
-                .filter(e -> e.getValue().equalsIgnoreCase(playerName))
-                .map(Map.Entry::getKey)
-                .findFirst();
-    }
-
-    public boolean playerExist(String playerName) {
-        return getUUID(playerName).isPresent();
     }
 
 }

@@ -1,88 +1,91 @@
 package io.github.gummiangler.smpcore.bounty;
 
+import io.github.gummiangler.smpcore.database.BountyDatabaseManager;
 import io.github.gummiangler.smpcore.economy.VaultManager;
 import io.github.gummiangler.smpcore.economy.VaultResult;
 import io.github.gummiangler.smpcore.utils.WorldUtils;
+import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 
 public class BountyService {
     private final BountyManager bountyManager;
+    private final BountyDatabaseManager db;
     private final VaultManager vaultManager;
 
-    public BountyService(BountyManager bountyManager, VaultManager vaultManager) {
+    public BountyService(BountyManager bountyManager, BountyDatabaseManager db, VaultManager vaultManager) {
         this.bountyManager = bountyManager;
+        this.db = db;
         this.vaultManager = vaultManager;
     }
 
-    public BountyResult addBounty(Player sender, UUID targetUUID, int amount) {
-        if (amount < 100) return BountyResult.AMOUNT_TOO_LOW;
-        if (amount % 100 != 0) return BountyResult.INVALID_AMOUNT;
-
-        UUID senderUUID = sender.getUniqueId();
-        if (senderUUID.equals(targetUUID)) {
-            return BountyResult.SELF_TARGET;
-        }
+    public CompletableFuture<BountyResult> addBounty(Player sender, UUID targetUUID, int amount) {
+        if (amount < 100) return CompletableFuture.completedFuture(BountyResult.AMOUNT_TOO_LOW);
+        if (amount % 100 != 0) return CompletableFuture.completedFuture(BountyResult.INVALID_AMOUNT);
+        if (sender.getUniqueId().equals(targetUUID)) return CompletableFuture.completedFuture(BountyResult.SELF_TARGET);
 
         VaultResult withdrawResult = vaultManager.withdraw(sender, amount);
-
-        switch (withdrawResult) {
-            case INSUFFICIENT_FUNDS: return BountyResult.INSUFFICIENT_FUNDS;
-            case ECONOMY_ERROR: return BountyResult.ECONOMY_ERROR;
-        }
-
-        String worldKey = WorldUtils.getBaseWorldName((sender.getWorld().getName()));
-
-        Bounty bounty = bountyManager.getOrCreateBounty(worldKey, targetUUID);
-        bounty.addContribution(senderUUID, amount);
-        bountyManager.markModified(targetUUID, senderUUID, worldKey);
-        return BountyResult.SUCCESS;
-    }
-
-    public BountyResult reduceBounty(Player sender, UUID targetUUID, int amount) {
-        if (amount < 100) return BountyResult.AMOUNT_TOO_LOW;
-        if (amount % 100 != 0) return BountyResult.INVALID_AMOUNT;
-
-        if (sender.getUniqueId().equals(targetUUID)) {
-            return BountyResult.SELF_TARGET;
-        }
+        if (withdrawResult == VaultResult.INSUFFICIENT_FUNDS) return CompletableFuture.completedFuture(BountyResult.INSUFFICIENT_FUNDS);
+        if (withdrawResult == VaultResult.ECONOMY_ERROR) return CompletableFuture.completedFuture(BountyResult.ECONOMY_ERROR);
 
         String worldKey = WorldUtils.getBaseWorldName(sender.getWorld().getName());
+        Player targetPlayer = Bukkit.getPlayer(targetUUID);
 
-        UUID senderUUID = sender.getUniqueId();
-
-        Bounty bounty = bountyManager.getBounty(worldKey, targetUUID);
-        if (bounty == null) return BountyResult.NO_BOUNTY;
-
-        int currentContribution = bounty.getContribution(senderUUID);
-        if (currentContribution < amount) return BountyResult.AMOUNT_TOO_HIGH;
-
-        bounty.reduceContribution(senderUUID, amount);
-
-        VaultResult depositResult = vaultManager.deposit(sender, amount);
-
-        if (depositResult == VaultResult.ECONOMY_ERROR) {
-            return BountyResult.ECONOMY_ERROR;
-        }
-
-        if (bounty.isEmpty()) {
-            bountyManager.removeBounty(worldKey, targetUUID);
-        } else if (currentContribution == amount) {
-            bountyManager.markRemovedContributor(targetUUID, senderUUID, worldKey);
+        if (targetPlayer != null) {
+            Bounty bounty = bountyManager.getBounty(targetUUID, worldKey);
+            if (bounty == null) bounty = new Bounty();
+            bounty.addContribution(sender.getUniqueId(), amount);
+            bountyManager.cacheBounty(targetUUID, worldKey, bounty);
+            return CompletableFuture.completedFuture(BountyResult.SUCCESS);
         } else {
-            bountyManager.markModified(targetUUID, senderUUID, worldKey);
+            return db.loadBountyAsync(targetUUID, worldKey).thenApply(b -> {
+                Bounty bounty = (b != null) ? b : new Bounty();
+                bounty.addContribution(sender.getUniqueId(), amount);
+                db.saveBountyAsync(targetUUID, worldKey, bounty);
+                return BountyResult.SUCCESS;
+            });
         }
-
-        return BountyResult.SUCCESS;
     }
 
-    public int getTotal(UUID targetUUID, String worldName) {
-        return bountyManager.getBountyTotal(worldName, targetUUID);
+    public CompletableFuture<BountyResult> reduceBounty(Player sender, UUID targetUUID, int amount) {
+        if (amount < 100) return CompletableFuture.completedFuture(BountyResult.AMOUNT_TOO_LOW);
+        if (amount % 100 != 0) return CompletableFuture.completedFuture(BountyResult.INVALID_AMOUNT);
+        if (sender.getUniqueId().equals(targetUUID)) return CompletableFuture.completedFuture(BountyResult.SELF_TARGET);
+
+        String worldKey = WorldUtils.getBaseWorldName(sender.getWorld().getName());
+        Player targetPlayer = Bukkit.getPlayer(targetUUID);
+
+        if (targetPlayer != null) {
+            Bounty bounty = bountyManager.getBounty(targetUUID, worldKey);
+            if (bounty == null) return CompletableFuture.completedFuture(BountyResult.NO_BOUNTY);
+
+            int currentContrib = bounty.getContribution(sender.getUniqueId());
+            if (currentContrib < amount) return CompletableFuture.completedFuture(BountyResult.AMOUNT_TOO_HIGH);
+
+            bounty.reduceContribution(sender.getUniqueId(), amount);
+            vaultManager.deposit(sender, amount);
+            return CompletableFuture.completedFuture(BountyResult.SUCCESS);
+        } else {
+            return db.loadBountyAsync(targetUUID, worldKey).thenApply(b -> {
+                if (b == null) return BountyResult.NO_BOUNTY;
+                int currentContrib = b.getContribution(sender.getUniqueId());
+                if (currentContrib < amount) return BountyResult.AMOUNT_TOO_HIGH;
+
+                b.reduceContribution(sender.getUniqueId(), amount);
+                db.saveBountyAsync(targetUUID, worldKey, b);
+                vaultManager.deposit(sender, amount);
+                return BountyResult.SUCCESS;
+            });
+        }
     }
 
-    public int getContribution(String worldName, UUID target, UUID contributor) {
-        return bountyManager.getContribution(worldName, target, contributor);
+    public CompletableFuture<Integer> getTotalAsync(UUID targetUUID, String worldName) {
+        Bounty cached = bountyManager.getBounty(targetUUID, worldName);
+        if (cached != null) {
+            return CompletableFuture.completedFuture(cached.getTotal());
+        }
+        return db.getOfflineTotalAsync(targetUUID, worldName);
     }
-
 }
