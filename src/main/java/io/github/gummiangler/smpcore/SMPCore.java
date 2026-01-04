@@ -109,7 +109,6 @@ public final class SMPCore extends JavaPlugin{
         pluginManager.registerEvents(new EssentialsTpaHandler(instance), instance);
         pluginManager.registerEvents(new MobEventManager(instance), instance);
         pluginManager.registerEvents(new EssentialsAfkHandler(statsManager), instance);
-
         pluginManager.registerEvents(statsManager, instance);
 
         //Plugin-Messaging

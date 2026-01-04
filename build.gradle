@@ -48,8 +48,12 @@ tasks {
     }
     shadowJar {
         archiveClassifier.set("")
+        dependencies {
+            include(dependency("com.zaxxer:HikariCP:.*"))
+        }
     }
 }
+
 
 def targetJavaVersion = 21
 java {

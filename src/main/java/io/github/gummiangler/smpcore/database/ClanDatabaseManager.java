@@ -67,7 +67,7 @@ public class ClanDatabaseManager {
 
             String clanSql = """
                     INSERT INTO clans (world, name, leader)
-                    VALUES (?, ?, UUID_TO_BIN(?))
+                    VALUES (?, ?, ?)
                     ON DUPLICATE KEY UPDATE leader = VALUES(leader);
                     """;
             try (PreparedStatement stmt = conn.prepareStatement(clanSql)) {
@@ -85,7 +85,7 @@ public class ClanDatabaseManager {
             }
 
             if (!clanData.members().isEmpty()) {
-                String membersSql = "INSERT INTO clan_members (world, clan_name, member_uuid) VALUES (?, ?, UUID_TO_BIN(?))";
+                String membersSql = "INSERT INTO clan_members (world, clan_name, member_uuid) VALUES (?, ?, ?)";
                 try (PreparedStatement stmt = conn.prepareStatement(membersSql)) {
                     for (UUID member : clanData.members()) {
                         stmt.setString(1, worldKey);
@@ -105,7 +105,7 @@ public class ClanDatabaseManager {
             }
 
             if (!clanData.invites().isEmpty()) {
-                String invitesSql = "INSERT INTO clan_invites (world, clan_name, invited_uuid) VALUES (?, ?, UUID_TO_BIN(?))";
+                String invitesSql = "INSERT INTO clan_invites (world, clan_name, invited_uuid) VALUES (?, ?, ?)";
                 try (PreparedStatement stmt = conn.prepareStatement(invitesSql)) {
                     for (UUID invite : clanData.invites()) {
                         stmt.setString(1, worldKey);
@@ -145,7 +145,7 @@ public class ClanDatabaseManager {
         }
 
         Set<UUID> members = new HashSet<>();
-        String membersSql = "SELECT BIN_TO_UUID(member_uuid) as uuid FROM clan_members WHERE world = ? AND clan_name = ?";
+        String membersSql = "SELECT member_uuid as uuid FROM clan_members WHERE world = ? AND clan_name = ?";
         try (Connection conn = dataSource.getConnection();
              PreparedStatement stmt = conn.prepareStatement(membersSql)) {
             stmt.setString(1, worldKey);
@@ -158,7 +158,7 @@ public class ClanDatabaseManager {
         }
 
         Set<UUID> invites = new HashSet<>();
-        String invitesSql = "SELECT BIN_TO_UUID(invited_uuid) as uuid FROM clan_invites WHERE world = ? AND clan_name = ?";
+        String invitesSql = "SELECT invited_uuid as uuid FROM clan_invites WHERE world = ? AND clan_name = ?";
         try (Connection conn = dataSource.getConnection();
              PreparedStatement stmt = conn.prepareStatement(invitesSql)) {
             stmt.setString(1, worldKey);
@@ -178,7 +178,7 @@ public class ClanDatabaseManager {
                 SELECT c.name
                 FROM clans c
                 INNER JOIN clan_members cm ON c.world = cm.world AND c.name = cm.clan_name
-                WHERE c.world = ? AND cm.member_uuid = UUID_TO_BIN(?)
+                WHERE c.world = ? AND cm.member_uuid = ?
                 """;
         try (Connection conn = dataSource.getConnection();
              PreparedStatement stmt = conn.prepareStatement(sql)) {

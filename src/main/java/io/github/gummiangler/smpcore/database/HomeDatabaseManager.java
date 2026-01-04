@@ -56,7 +56,7 @@ public class HomeDatabaseManager {
     public void executeHomeSave(UUID uuid, String worldKey, HomeData homeData) throws SQLException {
         String sql = """
                 INSERT INTO player_homes (uuid, worldkey, world, x, y, z, yaw, pitch)
-                VALUES (UUID_TO_BIN(?), ?, ?, ?, ?, ?, ?, ?)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
                 ON DUPLICATE KEY UPDATE
                 x = VALUES(x),
                 y = VALUES(y),
@@ -79,7 +79,7 @@ public class HomeDatabaseManager {
     }
 
     public HomeData executeHomeQuery(UUID uuid, String worldKey) throws SQLException {
-        String sql = "SELECT world, x, y, z, yaw, pitch FROM player_homes WHERE uuid = UUID_TO_BIN(?) AND worldkey = ?";
+        String sql = "SELECT world, x, y, z, yaw, pitch FROM player_homes WHERE uuid = ? AND worldkey = ?";
         try (Connection connection = dataSource.getConnection();
              PreparedStatement statement = connection.prepareStatement(sql)) {
             statement.setString(1, uuid.toString());

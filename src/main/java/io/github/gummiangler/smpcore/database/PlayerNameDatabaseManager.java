@@ -24,7 +24,7 @@ public class PlayerNameDatabaseManager {
     public void executePlayerSave(UUID uuid, String name) throws SQLException {
         String sql = """
                     REPLACE INTO players(uuid, name)
-                    VALUES (UUID_TO_BIN(?), ?);
+                    VALUES (?, ?);
                     """;
         try(Connection connection = dataSource.getConnection();
             PreparedStatement statement = connection.prepareStatement(sql)){
@@ -45,7 +45,7 @@ public class PlayerNameDatabaseManager {
     }
 
     public String executePlayerQuery(UUID uuid) throws SQLException {
-        String sql = "SELECT name FROM players WHERE uuid = UUID_TO_BIN(?)";
+        String sql = "SELECT name FROM players WHERE uuid = ?";
         try (Connection connection = dataSource.getConnection();
              PreparedStatement statement = connection.prepareStatement(sql)) {
             statement.setString(1, uuid.toString());
@@ -62,7 +62,7 @@ public class PlayerNameDatabaseManager {
     }
 
     public UUID executeUUIDQuery(String playerName) throws SQLException {
-        String sql = "SELECT BIN_TO_UUID(uuid) AS uuid FROM players WHERE name = ?";
+        String sql = "SELECT uuid AS uuid FROM players WHERE name = ?";
         try (Connection connection = dataSource.getConnection();
              PreparedStatement statement = connection.prepareStatement(sql)) {
             statement.setString(1, playerName);

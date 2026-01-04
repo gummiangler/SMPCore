@@ -22,10 +22,10 @@ public class BountyDatabaseManager {
     public CompletableFuture<Bounty> loadBountyAsync(UUID target, String worldName) {
         return CompletableFuture.supplyAsync(() -> {
             String sql = """
-                SELECT BIN_TO_UUID(c.contributor_uuid) as contrib_uuid, c.amount 
-                FROM bounties b 
-                JOIN bounty_contributions c ON b.id = c.bounty_id 
-                WHERE b.target_uuid = UUID_TO_BIN(?) AND b.world_name = ?
+                SELECT c.contributor_uuid as contrib_uuid, c.amount
+                FROM bounties b
+                JOIN bounty_contributions c ON b.id = c.bounty_id
+                WHERE b.target_uuid = ? AND b.world_name = ?
                 """;
             try (Connection conn = dataSource.getConnection();
                  PreparedStatement ps = conn.prepareStatement(sql)) {
@@ -52,14 +52,14 @@ public class BountyDatabaseManager {
             try (Connection conn = dataSource.getConnection()) {
                 conn.setAutoCommit(false);
                 try {
-                    String insBounty = "INSERT IGNORE INTO bounties (target_uuid, world_name) VALUES (UUID_TO_BIN(?), ?)";
+                    String insBounty = "INSERT IGNORE INTO bounties (target_uuid, world_name) VALUES (?, ?)";
                     try (PreparedStatement ps = conn.prepareStatement(insBounty)) {
                         ps.setString(1, target.toString());
                         ps.setString(2, worldName);
                         ps.executeUpdate();
                     }
 
-                    String delContrib = "DELETE FROM bounty_contributions WHERE bounty_id = (SELECT id FROM bounties WHERE target_uuid = UUID_TO_BIN(?) AND world_name = ?)";
+                    String delContrib = "DELETE FROM bounty_contributions WHERE bounty_id = (SELECT id FROM bounties WHERE target_uuid = ? AND world_name = ?)";
                     try (PreparedStatement ps = conn.prepareStatement(delContrib)) {
                         ps.setString(1, target.toString());
                         ps.setString(2, worldName);
@@ -68,7 +68,7 @@ public class BountyDatabaseManager {
 
                     if (!bounty.isEmpty()) {
                         String insContrib = "INSERT INTO bounty_contributions (bounty_id, contributor_uuid, amount) " +
-                                "SELECT id, UUID_TO_BIN(?), ? FROM bounties WHERE target_uuid = UUID_TO_BIN(?) AND world_name = ?";
+                                "SELECT id, ?, ? FROM bounties WHERE target_uuid = ? AND world_name = ?";
                         try (PreparedStatement ps = conn.prepareStatement(insContrib)) {
                             for (var entry : bounty.getContributors().entrySet()) {
                                 ps.setString(1, entry.getKey().toString());
@@ -80,7 +80,7 @@ public class BountyDatabaseManager {
                             ps.executeBatch();
                         }
                     } else {
-                        String delBounty = "DELETE FROM bounties WHERE target_uuid = UUID_TO_BIN(?) AND world_name = ?";
+                        String delBounty = "DELETE FROM bounties WHERE target_uuid = ? AND world_name = ?";
                         try (PreparedStatement ps = conn.prepareStatement(delBounty)) {
                             ps.setString(1, target.toString());
                             ps.setString(2, worldName);
@@ -103,7 +103,7 @@ public class BountyDatabaseManager {
             String sql = """
             SELECT SUM(amount) FROM bounty_contributions c
             JOIN bounties b ON c.bounty_id = b.id
-            WHERE b.target_uuid = UUID_TO_BIN(?) AND b.world_name = ?
+            WHERE b.target_uuid = ? AND b.world_name = ?
             """;
             try (Connection conn = dataSource.getConnection();
                  PreparedStatement ps = conn.prepareStatement(sql)) {

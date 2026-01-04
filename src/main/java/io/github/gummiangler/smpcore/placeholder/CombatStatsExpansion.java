@@ -31,17 +31,23 @@ public class CombatStatsExpansion extends PlaceholderExpansion {
 
     @Override
     public String onPlaceholderRequest(Player player, @NotNull String params) {
-        // 1. EINZEL-STATS (LIVE)
         if (player != null && (params.equals("kills") || params.equals("deaths") || params.equals("playtime"))) {
             PlayerStats stats = statsManager.getOnlineStats(player.getUniqueId());
             if (stats == null) return "0";
 
-            if (params.equals("kills")) return String.valueOf(stats.getKills());
-            if (params.equals("deaths")) return String.valueOf(stats.getDeaths());
-            if (params.equals("playtime")) return formatTime(stats.getTotalPlaytime());
+            switch (params) {
+                case "kills" -> {
+                    return String.valueOf(stats.getKills());
+                }
+                case "deaths" -> {
+                    return String.valueOf(stats.getDeaths());
+                }
+                case "playtime" -> {
+                    return formatTime(stats.getTotalPlaytime());
+                }
+            }
         }
 
-        // 2. TOP-STATS (GLOBAL, MAX 1 MIN ALT)
         try {
             if (params.startsWith("topkill_")) {
                 int pos = Integer.parseInt(params.replace("topkill_", ""));

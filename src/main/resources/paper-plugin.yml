@@ -14,7 +14,6 @@ dependencies:
     Vault:
       load: BEFORE
       required: true
-    StatsManager:
+    Multiverse-Core:
       load: BEFORE
       required: true
-      join-classpath: true
