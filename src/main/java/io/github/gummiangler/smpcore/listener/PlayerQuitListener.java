@@ -24,7 +24,7 @@ public class PlayerQuitListener implements Listener {
         String name = player.getName();
         String worldName =  player.getWorld().getName();
         TimerManager.stopTimer(event.getPlayer());
-        hdb.deletePlayerNameCache(uuid, WorldUtils.getBaseWorldName(worldName));
+        hdb.deletePlayerHomeCache(uuid, WorldUtils.getBaseWorldName(worldName));
     }
 
 }

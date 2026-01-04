@@ -1,5 +1,6 @@
 package io.github.gummiangler.smpcore;
 
+import com.zaxxer.hikari.HikariDataSource;
 import io.github.gummiangler.smpcore.bounty.BountyManager;
 import io.github.gummiangler.smpcore.bounty.BountyService;
 import io.github.gummiangler.smpcore.clan.ClanCommand;
@@ -59,22 +60,27 @@ public final class SMPCore extends JavaPlugin implements Listener {
     @Override
     public void onEnable() {
         instance = this;
+
+        //Vault überprüfen
         if (!setupEconomy() ) {
             getLogger().severe("[SMPCore] - Disabled due to no Vault dependency found!");
             getPluginManager().disablePlugin(instance);
             return;
         }
-        PluginManager pluginManager = getServer().getPluginManager();
+
+        //Database einrichten
+        DatabaseManager dbManager = new DatabaseManager();
+        dbManager.setupDatabase();
+        HikariDataSource dataSource = dbManager.getDataSource();
+
         vaultManager = new VaultManager(econ);
         clanManager = new ClanManager(instance);
         bountyManager = new BountyManager();
         bountyService = new BountyService(bountyManager, vaultManager);
         combatStatsManager = new CombatStatsManager();
-        homeDatabaseManager = new HomeDatabaseManager(instance, homeManager);
+        homeDatabaseManager = new HomeDatabaseManager(instance, dataSource);
         statsDatabaseManager = new StatsDatabaseManager();
         bountyDatabaseManager = new BountyDatabaseManager(bountyManager);
-
-        databaseManager = new DatabaseManager(instance, bountyDatabaseManager, homeDatabaseManager);
 
         databaseManager.setupDatabase();
 
@@ -82,8 +88,8 @@ public final class SMPCore extends JavaPlugin implements Listener {
         databaseManager.loadAll();
 
         this.getLifecycleManager().registerEventHandler(LifecycleEvents.COMMANDS, commands -> {
-            commands.registrar().register(HomeCommand.teleportHomeCommand(), "Command to teleport home");
-            commands.registrar().register(HomeCommand.setHomeCommand(), "Command to set your home");
+            commands.registrar().register(new HomeCommand(homeDatabaseManager).teleportHomeCommand(), "Command to teleport home");
+            commands.registrar().register(new HomeCommand(homeDatabaseManager).setHomeCommand(), "Command to set your home");
             commands.registrar().register(new ClanCommand(clanManager, instance).clanCommand(), "Clan Commands");
             commands.registrar().register(new PayCommand(vaultManager).payCommand(), "Command to pay money to other players");
             commands.registrar().register(new BountyCommand(bountyService, instance).bountyCommand(), "Bounty Commands");
@@ -96,6 +102,7 @@ public final class SMPCore extends JavaPlugin implements Listener {
             new CombatStatsExpansion().register();
         }
 
+        PluginManager pluginManager = getServer().getPluginManager();
         pluginManager.registerEvents(new EssentialsTpaHandler(instance), instance);
         pluginManager.registerEvents(new MobEventManager(instance), instance);
         pluginManager.registerEvents(new EssentialsAfkHandler(), instance);
@@ -111,6 +118,7 @@ public final class SMPCore extends JavaPlugin implements Listener {
             databaseManager.executeDatabaseSave();
         }, 6000L, 6000L);
 
+        //Mob Events-Spawning
         scheduler.runTaskTimer(instance, () -> Bukkit.getOnlinePlayers().forEach(player -> {
                     String worldName = player.getWorld().getName();
                     if (!worldName.contains("nether") && !worldName.contains("end")) {

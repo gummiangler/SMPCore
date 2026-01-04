@@ -25,6 +25,7 @@ public class MobSpawner {
         this.plugin = plugin;
     }
 
+    //Spawnt eine Mob-Wave
     public void spawnMobWave(Location location){
         if (location == null) {
             return;
@@ -66,6 +67,7 @@ public class MobSpawner {
         }, delay);
     }
 
+    //Iron Zombie Konfiguration
     private LivingEntity spawnIronZombie(World world, Location location){
         LivingEntity ironZombie = (LivingEntity) world.spawnEntity(location, EntityType.ZOMBIE);
         EntityEquipment equipment = ironZombie.getEquipment();
@@ -93,6 +95,7 @@ public class MobSpawner {
         return ironZombie;
     }
 
+    //Diamond Zombie Konfiguration
     private LivingEntity spawnDiamondZombie(World world, Location location){
         LivingEntity diamondZombie = (LivingEntity) world.spawnEntity(location, EntityType.ZOMBIE);
         EntityEquipment equipment = diamondZombie.getEquipment();
@@ -120,6 +123,7 @@ public class MobSpawner {
         return diamondZombie;
     }
 
+    //Netherite Zombie Konfiguration
     private LivingEntity spawnNetheriteZombie(World world, Location location){
         LivingEntity netheriteZombie = (LivingEntity) world.spawnEntity(location, EntityType.ZOMBIE);
         EntityEquipment equipment = netheriteZombie.getEquipment();
