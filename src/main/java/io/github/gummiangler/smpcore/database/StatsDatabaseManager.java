@@ -1,121 +1,100 @@
 package io.github.gummiangler.smpcore.database;
 
+import com.zaxxer.hikari.HikariDataSource;
 import io.github.gummiangler.smpcore.SMPCore;
-import io.github.gummiangler.smpcore.stats.CombatStatsManager;
 import io.github.gummiangler.smpcore.stats.PlayerStats;
-import io.github.gummiangler.smpcore.stats.TimerManager;
 
-import java.sql.Connection;
-import java.sql.PreparedStatement;
-import java.sql.SQLException;
-import java.util.*;
+import java.sql.*;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 import java.util.logging.Level;
 
 public class StatsDatabaseManager {
-    public Map<UUID, PlayerStats> lastData = new HashMap<>();
-    public Map<UUID, PlayerStats> dataCache = new HashMap<>();
+    private final SMPCore plugin;
+    private final HikariDataSource dataSource;
 
-    /**
-     * Kombiniert alle gesammelten Statistiken (Kills, Tode, Spielzeit)
-     * aus den einzelnen Managern zu einer konsolidierten Map.
-     */
-
-    public static Map<UUID, PlayerStats> getCombinedPlayerStats() {
-        Map<UUID, String> playerNames = SMPCore.getInstance().getPlayerNames();
-        Set<UUID> allPlayerIds = new HashSet<>();
-        allPlayerIds.addAll(TimerManager.getAccumulatedTimes().keySet());
-        allPlayerIds.addAll(TimerManager.getStartTimes().keySet());
-        allPlayerIds.addAll(CombatStatsManager.getAllDeaths().keySet());
-        allPlayerIds.addAll(CombatStatsManager.getAllKills().keySet());
-
-        Map<UUID, Long> allPlayTimes = TimerManager.getAllPlayTimes();
-
-        Map<UUID, PlayerStats> combinedStats = new HashMap<>();
-
-        for (UUID playerId : allPlayerIds) {
-            String playerName = playerNames.get(playerId);
-            if (playerName == null) playerName = playerId.toString();
-
-            int playerKills = CombatStatsManager.getKills(playerId);
-            int playerDeaths = CombatStatsManager.getDeaths(playerId);
-            long playerPlayTime = allPlayTimes.getOrDefault(playerId, 0L);
-
-            combinedStats.put(playerId, new PlayerStats(playerName, playerKills, playerPlayTime, playerDeaths));
-        }
-
-        return combinedStats;
+    public StatsDatabaseManager(SMPCore plugin, HikariDataSource dataSource) {
+        this.plugin = plugin;
+        this.dataSource = dataSource;
     }
 
     /**
-     * Lädt alle gespeicherten Statistiken aus der Datenbank und verteilt sie
-     * auf die zuständigen Manager (CombatStatsManager, TimerManager).
+     * Lädt die Stats eines einzelnen Spielers beim Join (Async)
      */
-
-    public void loadAllPlayerStats(Connection connection) {
-        String sql = "SELECT player_uuid, player_name, kills, deaths, playtime FROM player_stats";
-
-        try (PreparedStatement stmt = connection.prepareStatement(sql)) {
-
-            Map<UUID, PlayerStats> loadedStats = new HashMap<>();
-
-            var resultSet = stmt.executeQuery();
-            while (resultSet.next()) {
-                UUID uuid = UUID.fromString(resultSet.getString("player_uuid"));
-                String name = resultSet.getString("player_name");
-                int kills = resultSet.getInt("kills");
-                int deaths = resultSet.getInt("deaths");
-                long playtime = resultSet.getLong("playtime");
-
-                PlayerStats stats = new PlayerStats(name, kills, playtime, deaths);
-                loadedStats.put(uuid, stats);
-
-                SMPCore.getInstance().getPlayerNames().put(uuid, name);
-
-                CombatStatsManager.setKills(uuid, kills);
-                CombatStatsManager.setDeaths(uuid, deaths);
-
-                TimerManager.setAccumulatedTime(uuid, playtime);
-
+    public CompletableFuture<PlayerStats> loadSinglePlayerStatsAsync(UUID uuid, String defaultName) {
+        return CompletableFuture.supplyAsync(() -> {
+            String sql = "SELECT kills, deaths, playtime FROM player_stats WHERE player_uuid = ?";
+            try (Connection conn = dataSource.getConnection();
+                 PreparedStatement stmt = conn.prepareStatement(sql)) {
+                stmt.setString(1, uuid.toString());
+                ResultSet rs = stmt.executeQuery();
+                if (rs.next()) {
+                    return new PlayerStats(
+                            defaultName,
+                            rs.getInt("kills"),
+                            rs.getInt("deaths"),
+                            rs.getLong("playtime")
+                    );
+                }
+            } catch (SQLException e) {
+                plugin.getLogger().log(Level.SEVERE, "Fehler beim Laden der Stats für " + uuid, e);
             }
-
-            this.dataCache = loadedStats;
-            this.lastData = new HashMap<>(loadedStats);
-
-            SMPCore.getInstance().getLogger().info("Spielerstatistiken erfolgreich aus der Datenbank geladen.");
-
-        } catch (Exception e) {
-            SMPCore.getInstance().getLogger().log(Level.SEVERE, "Fehler beim Laden der Statistiken aus der Datenbank", e);
-        }
+            return null;
+        });
     }
 
     /**
-     * Speichert alle übergebenen Spielerstatistiken in die Datenbank.
-     * Verwendet ein UPSERT-Statement (ON DUPLICATE KEY UPDATE), um bestehende Einträge zu aktualisieren.
+     * Batch-Update für alle Online-Spieler (wird jede Minute aufgerufen)
      */
-
-    public void saveAllPlayerStats(Connection connection, Map<UUID, PlayerStats> playerStatsMap) throws SQLException {
+    public void saveStatsBatch(Map<UUID, PlayerStats> onlineCache) {
         String sql = "INSERT INTO player_stats (player_uuid, player_name, kills, deaths, playtime) " +
                 "VALUES (?, ?, ?, ?, ?) " +
                 "ON DUPLICATE KEY UPDATE " +
-                "player_name = VALUES(player_name), " +
-                "kills = VALUES(kills), " +
-                "deaths = VALUES(deaths), " +
-                "playtime = VALUES(playtime)";
+                "player_name = VALUES(player_name), kills = VALUES(kills), " +
+                "deaths = VALUES(deaths), playtime = VALUES(playtime)";
 
-        try (PreparedStatement stmt = connection.prepareStatement(sql)) {
-            for (Map.Entry<UUID, PlayerStats> entry : playerStatsMap.entrySet()) {
-                UUID uuid = entry.getKey();
-                PlayerStats stats = entry.getValue();
+        try (Connection conn = dataSource.getConnection();
+             PreparedStatement stmt = conn.prepareStatement(sql)) {
 
-                stmt.setString(1, uuid.toString());
-                stmt.setString(2, stats.playerName());
-                stmt.setInt(3, stats.kills());
-                stmt.setInt(4, stats.deaths());
-                stmt.setLong(5, stats.playTime());
-
+            for (Map.Entry<UUID, PlayerStats> entry : onlineCache.entrySet()) {
+                PlayerStats s = entry.getValue();
+                stmt.setString(1, entry.getKey().toString());
+                stmt.setString(2, s.getPlayerName());
+                stmt.setInt(3, s.getKills());
+                stmt.setInt(4, s.getDeaths());
+                stmt.setLong(5, s.getTotalPlaytime());
                 stmt.addBatch();
             }
             stmt.executeBatch();
+        } catch (SQLException e) {
+            plugin.getLogger().log(Level.SEVERE, "Fehler beim Batch-Update der Statistiken", e);
         }
+    }
+
+    /**
+     * Einzel-Save (beim Quit)
+     */
+    public void saveSinglePlayerStats(UUID uuid, PlayerStats stats) {
+        saveStatsBatch(Map.of(uuid, stats));
+    }
+
+    public List<String> fetchTopList(String column) {
+        List<String> list = new ArrayList<>();
+        String sql = "SELECT player_name, " + column + " FROM player_stats ORDER BY " + column + " DESC LIMIT 10";
+        try (Connection conn = dataSource.getConnection();
+             PreparedStatement stmt = conn.prepareStatement(sql);
+             ResultSet rs = stmt.executeQuery()) {
+            int pos = 1;
+            while (rs.next()) {
+                list.add("§e" + pos + ". §f" + rs.getString("player_name") + " §7- §e" + rs.getInt(column));
+                pos++;
+            }
+        } catch (SQLException e) {
+            plugin.getLogger().warning("Fehler beim Laden der Top-Liste für " + column);
+        }
+        return list;
     }
 }

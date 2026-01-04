@@ -21,37 +21,32 @@ import io.github.gummiangler.smpcore.command.PayCommand;
 import io.github.gummiangler.smpcore.economy.VaultManager;
 import io.github.gummiangler.smpcore.home.HomeCommand;
 import io.github.gummiangler.smpcore.placeholder.CombatStatsExpansion;
-import io.github.gummiangler.smpcore.stats.CombatStatsManager;
+import io.github.gummiangler.smpcore.stats.StatsManager;
 import io.papermc.paper.plugin.lifecycle.event.types.LifecycleEvents;
 import net.milkbowl.vault.economy.Economy;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
 
-import org.bukkit.event.Listener;
 import org.bukkit.plugin.PluginManager;
 import org.bukkit.plugin.RegisteredServiceProvider;
 import org.bukkit.plugin.java.JavaPlugin;
 
-import java.util.Map;
-import java.util.UUID;
-import java.util.concurrent.ConcurrentHashMap;
 
 import static org.bukkit.Bukkit.getPluginManager;
 
-public final class SMPCore extends JavaPlugin implements Listener {
+public final class SMPCore extends JavaPlugin{
     private static SMPCore instance;
     private ClanDatabaseManager clanDatabaseManager;
     private VaultManager vaultManager;
     private BountyManager bountyManager;
     private BountyService bountyService;
-    private CombatStatsManager combatStatsManager;
+    private StatsManager statsManager;
     private HomeDatabaseManager homeDatabaseManager;
     private StatsDatabaseManager statsDatabaseManager;
     private BountyDatabaseManager bountyDatabaseManager;
     private PlayerNameDatabaseManager pdb;
     private static Economy econ = null;
     private DatabaseManager databaseManager;
-    private final Map<UUID, String> playerNames = new ConcurrentHashMap<>();
 
 
     @Override
@@ -87,9 +82,9 @@ public final class SMPCore extends JavaPlugin implements Listener {
         //HomeManager laden
         homeDatabaseManager = new HomeDatabaseManager(instance, dataSource);
 
-        //Work in Progress: StatsManager
-        combatStatsManager = new CombatStatsManager();
-        statsDatabaseManager = new StatsDatabaseManager();
+        //StatsManager
+        statsDatabaseManager = new StatsDatabaseManager(instance, dataSource);
+        statsManager = new StatsManager(instance, statsDatabaseManager);
 
         this.getLifecycleManager().registerEventHandler(LifecycleEvents.COMMANDS, commands -> {
             commands.registrar().register(new HomeCommand(homeDatabaseManager).teleportHomeCommand(), "Command to teleport home");
@@ -104,7 +99,7 @@ public final class SMPCore extends JavaPlugin implements Listener {
         if (getPluginManager().isPluginEnabled("PlaceholderAPI")) {
             new ClanExpansion(clanDatabaseManager).register();
             new BountyExpansion(bountyManager).register();
-            new CombatStatsExpansion().register();
+            new CombatStatsExpansion(statsManager).register();
         }
 
         //Event-Listener
@@ -113,10 +108,9 @@ public final class SMPCore extends JavaPlugin implements Listener {
         pluginManager.registerEvents(new HomeListener(homeDatabaseManager), instance);
         pluginManager.registerEvents(new EssentialsTpaHandler(instance), instance);
         pluginManager.registerEvents(new MobEventManager(instance), instance);
-        pluginManager.registerEvents(new EssentialsAfkHandler(), instance);
+        pluginManager.registerEvents(new EssentialsAfkHandler(statsManager), instance);
 
-        pluginManager.registerEvents(combatStatsManager, instance);
-        pluginManager.registerEvents(instance, instance);
+        pluginManager.registerEvents(statsManager, instance);
 
         //Plugin-Messaging
         getServer().getMessenger().registerIncomingPluginChannel(instance, "proxycommandmanager:teleport", new TeleportPluginMessageListener(instance));

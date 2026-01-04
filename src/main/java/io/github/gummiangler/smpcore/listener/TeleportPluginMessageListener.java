@@ -24,7 +24,7 @@ public class TeleportPluginMessageListener implements PluginMessageListener {
 
     public TeleportPluginMessageListener(SMPCore plugin) {
         this.plugin = plugin;
-    }´
+    }
 
     @Override
     public void onPluginMessageReceived(@NotNull String channel, @NotNull Player player, byte @NotNull [] message) {
