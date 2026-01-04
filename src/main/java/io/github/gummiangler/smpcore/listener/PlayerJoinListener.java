@@ -29,14 +29,14 @@ public class PlayerJoinListener implements Listener {
     public void onPlayerJoin(PlayerJoinEvent event){
         Player player = event.getPlayer();
         TimerManager.startTimer(player);
+
         UUID uuid = player.getUniqueId();
         String name = player.getName();
         String worldName =  player.getWorld().getName();
+
         hdb.loadAndCachePlayerHomeAsync(uuid, WorldUtils.getBaseWorldName(worldName));
-        try {
-            pdb.executePlayerSave(uuid, name);
-        } catch (SQLException e) {
-            plugin.getLogger().log(Level.SEVERE, "Failed to save player to database on join", e);
-        }
+
+        pdb.setPlayerAsync(uuid, name);
+
     }
 }

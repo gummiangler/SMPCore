@@ -8,18 +8,17 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
-import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.logging.Level;
 
 public class PlayerNameDatabaseManager {
     private final HikariDataSource dataSource;
+    private final SMPCore plugin;
 
-
-    public PlayerNameDatabaseManager(HikariDataSource dataSource) {
+    public PlayerNameDatabaseManager(HikariDataSource dataSource, SMPCore plugin) {
         this.dataSource = dataSource;
+        this.plugin = plugin;
     }
 
     public void executePlayerSave(UUID uuid, String name) throws SQLException {
@@ -33,6 +32,16 @@ public class PlayerNameDatabaseManager {
             statement.setString(2, name);
             statement.executeUpdate();
         }
+    }
+
+    public void setPlayerAsync(UUID uuid, String name) {
+        Bukkit.getScheduler().runTaskAsynchronously(plugin, () -> {
+            try {
+                executePlayerSave(uuid, name);
+            } catch (SQLException e) {
+                plugin.getLogger().log(Level.SEVERE, "Failed to save player data async for " + uuid, e);
+            }
+        });
     }
 
     public String executePlayerQuery(UUID uuid) throws SQLException {
