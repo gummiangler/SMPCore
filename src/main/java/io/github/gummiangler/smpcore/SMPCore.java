@@ -9,6 +9,7 @@ import io.github.gummiangler.smpcore.essentials.EssentialsAfkHandler;
 import io.github.gummiangler.smpcore.essentials.EssentialsTpaHandler;
 import io.github.gummiangler.smpcore.listener.BountyListener;
 import io.github.gummiangler.smpcore.listener.HomeListener;
+import io.github.gummiangler.smpcore.listener.PlayerNameListener;
 import io.github.gummiangler.smpcore.listener.TeleportPluginMessageListener;
 import io.github.gummiangler.smpcore.mobevents.MobEventDebugCommand;
 import io.github.gummiangler.smpcore.mobevents.MobEventManager;
@@ -109,6 +110,7 @@ public final class SMPCore extends JavaPlugin{
         pluginManager.registerEvents(new EssentialsTpaHandler(instance), instance);
         pluginManager.registerEvents(new MobEventManager(instance), instance);
         pluginManager.registerEvents(new EssentialsAfkHandler(statsManager), instance);
+        pluginManager.registerEvents(new PlayerNameListener(pdb), instance);
         pluginManager.registerEvents(statsManager, instance);
 
         //Plugin-Messaging
