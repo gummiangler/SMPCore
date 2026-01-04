@@ -34,7 +34,6 @@ public class BountyListener implements Listener {
         String world = WorldUtils.getBaseWorldName(event.getPlayer().getWorld().getName());
         var bounty = manager.getBounty(event.getPlayer().getUniqueId(), world);
         if (bounty != null) {
-            db.saveBountyAsync(event.getPlayer().getUniqueId(), world, bounty);
             manager.uncacheBounty(event.getPlayer().getUniqueId());
         }
     }
@@ -51,7 +50,6 @@ public class BountyListener implements Listener {
 
         var oldBounty = manager.getBounty(uuid, oldBase);
         if (oldBounty != null) {
-            db.saveBountyAsync(uuid, oldBase, oldBounty);
             manager.removeWorldCache(uuid, oldBase);
         }
 

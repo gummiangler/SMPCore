@@ -38,6 +38,7 @@ public class BountyService {
             if (bounty == null) bounty = new Bounty();
             bounty.addContribution(sender.getUniqueId(), amount);
             bountyManager.cacheBounty(targetUUID, worldKey, bounty);
+            db.saveBountyAsync(targetUUID, worldKey, bounty);
             return CompletableFuture.completedFuture(BountyResult.SUCCESS);
         } else {
             return db.loadBountyAsync(targetUUID, worldKey).thenApply(b -> {
@@ -65,6 +66,7 @@ public class BountyService {
             if (currentContrib < amount) return CompletableFuture.completedFuture(BountyResult.AMOUNT_TOO_HIGH);
 
             bounty.reduceContribution(sender.getUniqueId(), amount);
+            db.saveBountyAsync(targetUUID, worldKey, bounty);
             vaultManager.deposit(sender, amount);
             return CompletableFuture.completedFuture(BountyResult.SUCCESS);
         } else {

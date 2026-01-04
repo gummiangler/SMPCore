@@ -4,7 +4,6 @@ import io.github.gummiangler.smpcore.SMPCore;
 import io.github.gummiangler.smpcore.database.HomeDatabaseManager;
 import io.github.gummiangler.smpcore.database.PlayerNameDatabaseManager;
 import io.github.gummiangler.smpcore.stats.TimerManager;
-import io.github.gummiangler.smpcore.utils.WorldUtils;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;

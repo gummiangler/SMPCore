@@ -24,8 +24,6 @@ public class BountyManager {
         Map<String, Bounty> worldMap = playerBounties.get(target);
         if (worldMap != null) {
             worldMap.remove(worldName);
-            // Wenn der Spieler gar keine Bounties mehr im Cache hat (in keiner Welt),
-            // löschen wir den Eintrag komplett, um RAM zu sparen.
             if (worldMap.isEmpty()) {
                 playerBounties.remove(target);
             }

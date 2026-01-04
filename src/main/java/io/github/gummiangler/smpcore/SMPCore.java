@@ -112,11 +112,10 @@ public final class SMPCore extends JavaPlugin implements Listener {
         PluginManager pluginManager = getServer().getPluginManager();
         pluginManager.registerEvents(new BountyListener(bountyManager, bountyDatabaseManager), instance);
         pluginManager.registerEvents(new HomeListener(homeDatabaseManager), instance);
-
-
         pluginManager.registerEvents(new EssentialsTpaHandler(instance), instance);
         pluginManager.registerEvents(new MobEventManager(instance), instance);
         pluginManager.registerEvents(new EssentialsAfkHandler(), instance);
+
         pluginManager.registerEvents(combatStatsManager, instance);
         pluginManager.registerEvents(instance, instance);
 
