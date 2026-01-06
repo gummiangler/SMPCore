@@ -70,6 +70,8 @@ public class BountyCommand {
     }
 
     private void handleResult(Player player, String targetName, UUID targetUUID, int amount, boolean isReduce) {
+        //Hier wäre eine Unterschiedung zwischen Offline und Online Spielern noch sinnvoll, damit Online Spieler direkt aus dem Cache kriegen bei add/reduce bounty statt completable future delay
+
         var action = isReduce ? bountyService.reduceBounty(player, targetUUID, amount)
                 : bountyService.addBounty(player, targetUUID, amount);
 

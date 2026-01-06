@@ -47,8 +47,8 @@ public class BountyDatabaseManager {
         });
     }
 
-    public void saveBountyAsync(UUID target, String worldName, Bounty bounty) {
-        Bukkit.getScheduler().runTaskAsynchronously(plugin, () -> {
+    public CompletableFuture<Void> saveBountyAsync(UUID target, String worldName, Bounty bounty) {
+        return CompletableFuture.runAsync(() -> {
             try (Connection conn = dataSource.getConnection()) {
                 conn.setAutoCommit(false);
                 try {
@@ -97,6 +97,7 @@ public class BountyDatabaseManager {
             }
         });
     }
+
 
     public CompletableFuture<Integer> getOfflineTotalAsync(UUID target, String worldName) {
         return CompletableFuture.supplyAsync(() -> {

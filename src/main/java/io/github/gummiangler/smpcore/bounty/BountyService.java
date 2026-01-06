@@ -38,14 +38,12 @@ public class BountyService {
             if (bounty == null) bounty = new Bounty();
             bounty.addContribution(sender.getUniqueId(), amount);
             bountyManager.cacheBounty(targetUUID, worldKey, bounty);
-            db.saveBountyAsync(targetUUID, worldKey, bounty);
-            return CompletableFuture.completedFuture(BountyResult.SUCCESS);
+            return db.saveBountyAsync(targetUUID, worldKey, bounty).thenApply(v -> BountyResult.SUCCESS);
         } else {
-            return db.loadBountyAsync(targetUUID, worldKey).thenApply(b -> {
+            return db.loadBountyAsync(targetUUID, worldKey).thenCompose(b -> {
                 Bounty bounty = (b != null) ? b : new Bounty();
                 bounty.addContribution(sender.getUniqueId(), amount);
-                db.saveBountyAsync(targetUUID, worldKey, bounty);
-                return BountyResult.SUCCESS;
+                return db.saveBountyAsync(targetUUID, worldKey, bounty).thenApply(v -> BountyResult.SUCCESS);
             });
         }
     }
@@ -66,21 +64,24 @@ public class BountyService {
             if (currentContrib < amount) return CompletableFuture.completedFuture(BountyResult.AMOUNT_TOO_HIGH);
 
             bounty.reduceContribution(sender.getUniqueId(), amount);
-            db.saveBountyAsync(targetUUID, worldKey, bounty);
-            vaultManager.deposit(sender, amount);
-            return CompletableFuture.completedFuture(BountyResult.SUCCESS);
-        } else {
-            return db.loadBountyAsync(targetUUID, worldKey).thenApply(b -> {
-                if (b == null) return BountyResult.NO_BOUNTY;
-                int currentContrib = b.getContribution(sender.getUniqueId());
-                if (currentContrib < amount) return BountyResult.AMOUNT_TOO_HIGH;
-
-                b.reduceContribution(sender.getUniqueId(), amount);
-                db.saveBountyAsync(targetUUID, worldKey, b);
+            return db.saveBountyAsync(targetUUID, worldKey, bounty).thenApply(v -> {
                 vaultManager.deposit(sender, amount);
                 return BountyResult.SUCCESS;
             });
+        } else {
+            return db.loadBountyAsync(targetUUID, worldKey).thenCompose(b -> {
+                if (b == null) return CompletableFuture.completedFuture(BountyResult.NO_BOUNTY);
+                int currentContrib = b.getContribution(sender.getUniqueId());
+                if (currentContrib < amount) return CompletableFuture.completedFuture(BountyResult.AMOUNT_TOO_HIGH);
+
+                b.reduceContribution(sender.getUniqueId(), amount);
+                return db.saveBountyAsync(targetUUID, worldKey, b).thenApply(v -> {
+                    vaultManager.deposit(sender, amount);
+                    return BountyResult.SUCCESS;
+                });
+            });
         }
+
     }
 
     public CompletableFuture<Integer> getTotalAsync(UUID targetUUID, String worldName) {

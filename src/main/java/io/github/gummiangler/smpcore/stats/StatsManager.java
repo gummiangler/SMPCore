@@ -2,11 +2,13 @@ package io.github.gummiangler.smpcore.stats;
 
 import io.github.gummiangler.smpcore.SMPCore;
 import io.github.gummiangler.smpcore.database.StatsDatabaseManager;
+import io.github.gummiangler.smpcore.utils.WorldUtils;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.event.entity.PlayerDeathEvent;
+import org.bukkit.event.player.PlayerChangedWorldEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 
@@ -41,7 +43,11 @@ public class StatsManager implements Listener {
 
     @EventHandler
     public void onJoin(PlayerJoinEvent event) {
-        Player p = event.getPlayer();
+        if (!WorldUtils.getBaseWorldName(event.getPlayer().getWorld().getName()).equals("SMP")) return;
+        handleJoin(event.getPlayer());
+    }
+
+    public void handleJoin(Player p) {
         db.loadSinglePlayerStatsAsync(p.getUniqueId(), p.getName()).thenAccept(stats -> {
             onlineCache.put(p.getUniqueId(), (stats != null) ? stats : new PlayerStats(p.getName(), 0, 0, 0));
         });
@@ -49,7 +55,13 @@ public class StatsManager implements Listener {
 
     @EventHandler
     public void onQuit(PlayerQuitEvent event) {
-        UUID uuid = event.getPlayer().getUniqueId();
+        Player p = event.getPlayer();
+        if(!WorldUtils.getBaseWorldName(p.getWorld().getName()).equals("SMP")) return;
+        handleQuit(p);
+    }
+
+    public void handleQuit(Player p) {
+        UUID uuid = p.getUniqueId();
         PlayerStats stats = onlineCache.remove(uuid);
         if (stats != null) {
             Bukkit.getScheduler().runTaskAsynchronously(plugin, () -> db.saveSinglePlayerStats(uuid, stats));
@@ -57,8 +69,22 @@ public class StatsManager implements Listener {
     }
 
     @EventHandler
+    public void onWorldChange(PlayerChangedWorldEvent event) {
+        Player p = event.getPlayer();
+        String fromWorld = WorldUtils.getBaseWorldName(event.getFrom().getName());
+        String toWorld = WorldUtils.getBaseWorldName(p.getWorld().getName());
+        if (fromWorld.equals(toWorld)) return;
+        if (toWorld.equals("SMP")) {
+            handleJoin(p);
+        } else {
+            handleQuit(p);
+        }
+
+    }
+
+    @EventHandler
     public void onDeath(PlayerDeathEvent event) {
-        if (event.getPlayer().getWorld().getName().contains("SMP2")) return;
+        if (!WorldUtils.getBaseWorldName(event.getPlayer().getWorld().getName()).equals("SMP")) return;
         Player victim = event.getPlayer();
         Player killer = victim.getKiller();
 
