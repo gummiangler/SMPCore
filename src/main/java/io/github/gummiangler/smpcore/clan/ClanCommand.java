@@ -4,6 +4,7 @@ import com.mojang.brigadier.Command;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.tree.LiteralCommandNode;
 import io.github.gummiangler.smpcore.SMPCore;
+import io.github.gummiangler.smpcore.command.SameWorldPlayerArgument;
 import io.github.gummiangler.smpcore.database.ClanDatabaseManager;
 import io.github.gummiangler.smpcore.utils.WorldUtils;
 import io.papermc.paper.command.brigadier.CommandSourceStack;
@@ -59,7 +60,7 @@ public class ClanCommand {
 
                                 })))
                 .then(Commands.literal("invite")
-                        .then(Commands.argument("player", ArgumentTypes.player())
+                        .then(Commands.argument("player", new SameWorldPlayerArgument())
                                 .executes(ctx -> {
                                     CommandSender sender = ctx.getSource().getSender();
                                     if (!(sender instanceof Player player)) {
@@ -67,8 +68,7 @@ public class ClanCommand {
                                         return Command.SINGLE_SUCCESS;
                                     }
 
-                                    final PlayerSelectorArgumentResolver targetResolver = ctx.getArgument("player", PlayerSelectorArgumentResolver.class);
-                                    final Player target = targetResolver.resolve(ctx.getSource()).getFirst();
+                                    final Player target = ctx.getArgument("player", Player.class);
                                     UUID targetUUID = target.getUniqueId();
 
                                     String worldKey = WorldUtils.getBaseWorldName(player.getWorld().getName());
@@ -106,7 +106,7 @@ public class ClanCommand {
                                     return Command.SINGLE_SUCCESS;
                                 }))
                         .then(Commands.literal("revoke")
-                                .then(Commands.argument("player", ArgumentTypes.player())
+                                .then(Commands.argument("player", new SameWorldPlayerArgument())
                                         .executes(ctx -> {
                                             CommandSender sender = ctx.getSource().getSender();
                                             if (!(sender instanceof Player player)) {
@@ -114,8 +114,7 @@ public class ClanCommand {
                                                 return Command.SINGLE_SUCCESS;
                                             }
 
-                                            final PlayerSelectorArgumentResolver targetResolver = ctx.getArgument("player", PlayerSelectorArgumentResolver.class);
-                                            final Player target = targetResolver.resolve(ctx.getSource()).getFirst();
+                                            final Player target = ctx.getArgument("player", Player.class);
 
                                             String worldKey = WorldUtils.getBaseWorldName(player.getWorld().getName());
                                             Clan clan = clanManager.getClanOfPlayer(worldKey, player.getUniqueId());

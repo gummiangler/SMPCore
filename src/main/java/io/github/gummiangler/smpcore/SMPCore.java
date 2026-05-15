@@ -7,10 +7,7 @@ import io.github.gummiangler.smpcore.clan.ClanCommand;
 import io.github.gummiangler.smpcore.database.*;
 import io.github.gummiangler.smpcore.essentials.EssentialsAfkHandler;
 import io.github.gummiangler.smpcore.essentials.EssentialsTpaHandler;
-import io.github.gummiangler.smpcore.listener.BountyListener;
-import io.github.gummiangler.smpcore.listener.HomeListener;
-import io.github.gummiangler.smpcore.listener.PlayerNameListener;
-import io.github.gummiangler.smpcore.listener.TeleportPluginMessageListener;
+import io.github.gummiangler.smpcore.listener.*;
 import io.github.gummiangler.smpcore.mobevents.MobEventDebugCommand;
 import io.github.gummiangler.smpcore.mobevents.MobEventManager;
 import io.github.gummiangler.smpcore.mobevents.MobSpawner;
@@ -111,6 +108,7 @@ public final class SMPCore extends JavaPlugin{
         pluginManager.registerEvents(new MobEventManager(instance), instance);
         pluginManager.registerEvents(new EssentialsAfkHandler(statsManager), instance);
         pluginManager.registerEvents(new PlayerNameListener(pdb), instance);
+        pluginManager.registerEvents(new ClanListener(clanDatabaseManager), instance);
         pluginManager.registerEvents(statsManager, instance);
 
         //Plugin-Messaging

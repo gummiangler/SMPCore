@@ -13,7 +13,6 @@ import java.util.UUID;
 public class WarmupTeleport {
     private static final Map<UUID, WarmupTeleport> activeTeleports = new HashMap<>();
 
-
     private final Player player;
     private final Location target;
     private final Location startLocation;

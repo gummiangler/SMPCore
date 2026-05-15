@@ -4,7 +4,6 @@ import com.zaxxer.hikari.HikariDataSource;
 import io.github.gummiangler.smpcore.SMPCore;
 import io.github.gummiangler.smpcore.clan.Clan;
 import io.github.gummiangler.smpcore.clan.ClanResult;
-import io.github.gummiangler.smpcore.utils.WorldUtils;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 
